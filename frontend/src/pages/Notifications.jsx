@@ -110,6 +110,7 @@ const Notifications = () => {
                                 </div>
                                 <button
                                     type="button"
+                                    aria-label="Delete notification"
                                     onClick={() => deleteNotif(n._id)}
                                     className="w-9 h-9 rounded-full bg-[#f5f5f5] hover:bg-[#e5e5e5] flex items-center justify-center text-[#707072] hover:text-[#d30005]"
                                 >

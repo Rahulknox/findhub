@@ -79,8 +79,8 @@ claimsRouter.get('/:id', async (req, res, next) => {
   }
 })
 
-// Download official FindHub Handover PDF Certificate
-claimsRouter.get('/:id/handover-pdf', async (req, res, next) => {
+// Download official FindHub Handover PDF Certificate (authenticated)
+claimsRouter.get('/:id/handover-pdf', authMiddleware, async (req: AuthRequest, res, next) => {
   try {
     const claim = await ClaimModel.findById(req.params.id)
       .populate({
@@ -91,6 +91,12 @@ claimsRouter.get('/:id/handover-pdf', async (req, res, next) => {
 
     if (!claim) {
       throw createApiError(404, 'Claim not found')
+    }
+
+    const claimantIdStr = (claim.claimantId as any)?._id?.toString() || claim.claimantId?.toString()
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'delegated_admin'
+    if (claimantIdStr !== req.user?.userId && !isAdmin) {
+      throw createApiError(403, 'Unauthorized to access this handover certificate')
     }
 
     const item: any = claim.itemId
@@ -148,8 +154,8 @@ claimsRouter.post('/:id/withdraw', authMiddleware, async (req: AuthRequest, res,
   }
 })
 
-// Download official FindHub Handover PDF Certificate
-claimsRouter.get('/:id/handover-pdf', async (req, res, next) => {
+// Download official FindHub Handover PDF Certificate (authenticated)
+claimsRouter.get('/:id/handover-pdf', authMiddleware, async (req: AuthRequest, res, next) => {
   try {
     const claim = await ClaimModel.findById(req.params.id)
       .populate({
@@ -160,6 +166,12 @@ claimsRouter.get('/:id/handover-pdf', async (req, res, next) => {
 
     if (!claim) {
       throw createApiError(404, 'Claim not found')
+    }
+
+    const claimantIdStr = (claim.claimantId as any)?._id?.toString() || claim.claimantId?.toString()
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'delegated_admin'
+    if (claimantIdStr !== req.user?.userId && !isAdmin) {
+      throw createApiError(403, 'Unauthorized to access this handover certificate')
     }
 
     const item: any = claim.itemId

@@ -23,6 +23,13 @@ import {
   compareVisualSignatures,
   type VisualSignature,
 } from './visionService.js'
+import {
+  tokenize,
+  computeTextSimilarity,
+  computeLocationSimilarity,
+  computeTimeSimilarity,
+  computeWeightedMatchScore,
+} from './matchingMetrics.js'
 
 export interface AgentStepLog {
   agent: 'VisionAgent' | 'MatcherAgent' | 'VerifierAgent' | 'FraudGuardAgent' | 'RecoveryAgent'
@@ -65,10 +72,19 @@ export interface HandoverPass {
   status: 'active' | 'redeemed'
 }
 
-// In-memory stores for fast visual signature caching, agent trace history, and handover passes
+// In-memory stores with bounded cache capacity for visual signatures, agent traces, and handover passes
+const MAX_VISUAL_CACHE = 500
 const visualSignatureCache = new Map<string, VisualSignature>()
 const agentRunsHistory: AgentRunRecord[] = []
 const handoverPasses = new Map<string, HandoverPass>()
+
+function setCachedVisualSignature(itemId: string, signature: VisualSignature) {
+  if (visualSignatureCache.size >= MAX_VISUAL_CACHE) {
+    const oldestKey = visualSignatureCache.keys().next().value
+    if (oldestKey) visualSignatureCache.delete(oldestKey)
+  }
+  visualSignatureCache.set(itemId, signature)
+}
 
 function pushAgentRun(run: AgentRunRecord) {
   agentRunsHistory.unshift(run)
@@ -87,97 +103,6 @@ export function getHandoverPass(claimId: string): HandoverPass | null {
 
 export function getCachedVisualSignature(itemId: string): VisualSignature | null {
   return visualSignatureCache.get(itemId) || null
-}
-
-// ─── TEXT & SPATIAL-TEMPORAL HELPERS ───────────────────────────────────
-
-const STOP_WORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of',
-  'with', 'by', 'from', 'is', 'was', 'were', 'it', 'this', 'that', 'my', 'i',
-  'found', 'lost', 'near', 'around', 'item', 'left', 'missing',
-])
-
-function tokenize(text: string): string[] {
-  return (text || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 2 && !STOP_WORDS.has(w))
-}
-
-function computeTextSimilarity(itemA: any, itemB: any): number {
-  const tokensA = new Set([
-    ...tokenize(itemA.itemAttributes?.category || ''),
-    ...tokenize(itemA.itemAttributes?.color || ''),
-    ...tokenize(itemA.itemAttributes?.material || ''),
-    ...tokenize(itemA.itemAttributes?.description || ''),
-  ])
-  const tokensB = new Set([
-    ...tokenize(itemB.itemAttributes?.category || ''),
-    ...tokenize(itemB.itemAttributes?.color || ''),
-    ...tokenize(itemB.itemAttributes?.material || ''),
-    ...tokenize(itemB.itemAttributes?.description || ''),
-  ])
-
-  if (tokensA.size === 0 || tokensB.size === 0) return 0
-
-  let intersection = 0
-  for (const t of tokensA) {
-    if (tokensB.has(t)) intersection++
-  }
-  const union = new Set([...tokensA, ...tokensB]).size
-  let score = union > 0 ? intersection / union : 0
-
-  // Category & color alignment boost
-  if (
-    itemA.itemAttributes?.category?.toLowerCase() ===
-    itemB.itemAttributes?.category?.toLowerCase()
-  ) {
-    score = Math.min(1, score * 0.7 + 0.3)
-  }
-  if (
-    itemA.itemAttributes?.color &&
-    itemB.itemAttributes?.color &&
-    itemA.itemAttributes.color.toLowerCase() === itemB.itemAttributes.color.toLowerCase()
-  ) {
-    score = Math.min(1, score + 0.12)
-  }
-
-  return Number(score.toFixed(3))
-}
-
-function haversineKm(coords1: number[], coords2: number[]): number {
-  if (!coords1?.length || !coords2?.length) return 1
-  const [lon1, lat1] = coords1
-  const [lon2, lat2] = coords2
-  const toRad = (deg: number) => (deg * Math.PI) / 180
-  const R = 6371
-  const dLat = toRad(lat2 - lat1)
-  const dLon = toRad(lon2 - lon1)
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function computeLocationSimilarity(itemA: any, itemB: any): number {
-  const zoneA = itemA.location?.zoneId?.toString()
-  const zoneB = itemB.location?.zoneId?.toString()
-  if (zoneA && zoneB && zoneA === zoneB) return 1.0
-  const distKm = haversineKm(itemA.location?.coordinates || [0, 0], itemB.location?.coordinates || [0, 0])
-  return Number(Math.exp(-distKm / 0.8).toFixed(3))
-}
-
-function computeTimeSimilarity(lostItem: any, foundItem: any): number {
-  const lostAt = new Date(lostItem.timeMetadata?.lostOrFoundAt || lostItem.createdAt || Date.now()).getTime()
-  const foundAt = new Date(foundItem.timeMetadata?.lostOrFoundAt || foundItem.createdAt || Date.now()).getTime()
-  const diffHours = (foundAt - lostAt) / (1000 * 60 * 60)
-
-  // Causality check: found should generally be after or very close to lost
-  if (diffHours < -24) return 0.15
-  const absHours = Math.abs(diffHours)
-  const decay = Math.exp(-absHours / 72)
-  return Number(Math.min(1, decay + (diffHours >= 0 && diffHours <= 48 ? 0.1 : 0)).toFixed(3))
 }
 
 // ─── AGENT 1: VISION AGENT ─────────────────────────────────────────────
@@ -208,7 +133,7 @@ export async function runVisionAgentForItem(item: any): Promise<{
   let signature = visualSignatureCache.get(itemIdStr) || null
   if (!signature) {
     signature = await analyzeImageSignature(imageUrl)
-    visualSignatureCache.set(itemIdStr, signature)
+    setCachedVisualSignature(itemIdStr, signature)
   }
 
   const colorList = signature.dominantColors.map((c) => `${c.name} (${c.percentage}%)`).join(', ')
@@ -270,7 +195,7 @@ export async function runItemMatchingPipeline(itemId: string, trigger: AgentRunR
     let candSig = visualSignatureCache.get(candId) || null
     if (!candSig && candidate.images?.[0]) {
       candSig = await analyzeImageSignature(candidate.images[0])
-      visualSignatureCache.set(candId, candSig)
+      setCachedVisualSignature(candId, candSig)
     }
 
     let imageScore = 0.35
@@ -294,9 +219,12 @@ export async function runItemMatchingPipeline(itemId: string, trigger: AgentRunR
     const foundItem = sourceItem.submissionType === 'found' ? sourceItem : candidate
     const timeScore = computeTimeSimilarity(lostItem, foundItem)
 
-    const overallScore = Number(
-      (imageScore * 0.35 + textScore * 0.35 + locationScore * 0.15 + timeScore * 0.15).toFixed(3)
-    )
+    const overallScore = computeWeightedMatchScore({
+      image: imageScore,
+      text: textScore,
+      location: locationScore,
+      time: timeScore,
+    })
 
     if (overallScore >= 0.35) {
       scoredMatches.push({

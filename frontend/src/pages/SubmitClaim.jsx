@@ -120,14 +120,21 @@ const SubmitClaim = () => {
                                     Pickup Zone: <span className="text-[#111111] font-medium">{pass.pickupZone}</span>
                                 </p>
                                 {claimId && (
-                                    <a
-                                        href={`${apiBase}/api/v1/claims/${claimId}/handover-pdf`}
-                                        target="_blank"
-                                        rel="noreferrer"
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            const pdfRes = await api.get(`/v1/claims/${claimId}/handover-pdf`, { responseType: 'blob' });
+                                            const url = URL.createObjectURL(new Blob([pdfRes.data], { type: 'application/pdf' }));
+                                            const a = document.createElement('a');
+                                            a.href = url;
+                                            a.download = `findhub-handover-${pass.code}.pdf`;
+                                            a.click();
+                                            URL.revokeObjectURL(url);
+                                        }}
                                         className="fh-btn-primary mt-2"
                                     >
                                         Download Handover PDF
-                                    </a>
+                                    </button>
                                 )}
                             </div>
                             {/* Deterministic QR Matrix Visual */}

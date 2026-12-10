@@ -4,31 +4,31 @@
  * and declares all public, protected, and admin routes.
  */
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
-// Pages
-import LandingPage from './pages/LandingPage';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import VisitorRegister from './pages/VisitorRegister';
-import Dashboard from './pages/Dashboard';
-import ReportItem from './pages/ReportItem';
-import ItemInventory from './pages/ItemInventory';
-import ItemDetails from './pages/ItemDetails';
-import SubmitClaim from './pages/SubmitClaim';
-import MyClaims from './pages/MyClaims';
-import Notifications from './pages/Notifications';
-import Profile from './pages/Profile';
-import AgentHub from './pages/AgentHub';
+// Lazy-loaded route chunks for optimal bundle efficiency
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const VisitorRegister = lazy(() => import('./pages/VisitorRegister'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ReportItem = lazy(() => import('./pages/ReportItem'));
+const ItemInventory = lazy(() => import('./pages/ItemInventory'));
+const ItemDetails = lazy(() => import('./pages/ItemDetails'));
+const SubmitClaim = lazy(() => import('./pages/SubmitClaim'));
+const MyClaims = lazy(() => import('./pages/MyClaims'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Profile = lazy(() => import('./pages/Profile'));
+const AgentHub = lazy(() => import('./pages/AgentHub'));
 
-// Admin Pages
-import AdminDashboard from './pages/admin/Dashboard';
-import RoleManagement from './pages/admin/RoleManagement';
-import ZoneManagement from './pages/admin/ZoneManagement';
-import ClaimsManagement from './pages/admin/Claims';
-import AIConfig from './pages/admin/AIConfig';
+// Lazy-loaded Admin Pages
+const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
+const RoleManagement = lazy(() => import('./pages/admin/RoleManagement'));
+const ZoneManagement = lazy(() => import('./pages/admin/ZoneManagement'));
+const ClaimsManagement = lazy(() => import('./pages/admin/Claims'));
+const AIConfig = lazy(() => import('./pages/admin/AIConfig'));
 
 /**
  * Route guard that redirects unauthenticated users to `/login`
@@ -277,7 +277,15 @@ function App() {
         <ErrorBoundary>
             <Router>
                 <AuthProvider>
-                    <AppRoutes />
+                    <Suspense
+                        fallback={
+                            <div className="min-h-screen bg-white text-[#111111] flex items-center justify-center text-sm font-medium">
+                                Loading FindHub...
+                            </div>
+                        }
+                    >
+                        <AppRoutes />
+                    </Suspense>
                 </AuthProvider>
             </Router>
         </ErrorBoundary>

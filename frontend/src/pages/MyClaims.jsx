@@ -114,14 +114,21 @@ const MyClaims = () => {
                                             </Link>
                                         )}
                                         {claim.status === 'approved' && (
-                                            <a
-                                                href={`${apiBase}/api/v1/claims/${claim._id}/handover-pdf`}
-                                                target="_blank"
-                                                rel="noreferrer"
+                                            <button
+                                                type="button"
+                                                onClick={async () => {
+                                                    const pdfRes = await api.get(`/v1/claims/${claim._id}/handover-pdf`, { responseType: 'blob' });
+                                                    const url = URL.createObjectURL(new Blob([pdfRes.data], { type: 'application/pdf' }));
+                                                    const a = document.createElement('a');
+                                                    a.href = url;
+                                                    a.download = `findhub-handover-${item.trackingId || claim._id}.pdf`;
+                                                    a.click();
+                                                    URL.revokeObjectURL(url);
+                                                }}
                                                 className="fh-btn-primary h-10 px-5 text-sm"
                                             >
                                                 Download Handover PDF
-                                            </a>
+                                            </button>
                                         )}
                                     </div>
                                 </div>
