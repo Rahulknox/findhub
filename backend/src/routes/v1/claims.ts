@@ -93,14 +93,28 @@ claimsRouter.get('/:id/handover-pdf', authMiddleware, async (req: AuthRequest, r
       throw createApiError(404, 'Claim not found')
     }
 
-    const claimantIdStr = (claim.claimantId as any)?._id?.toString() || claim.claimantId?.toString()
+    interface PopulatedItem {
+      trackingId?: string
+      itemAttributes?: { description?: string; category?: string }
+      location?: { zoneId?: { zoneName?: string } }
+    }
+    interface PopulatedClaimant {
+      _id?: Types.ObjectId
+      profile?: { fullName?: string; email?: string; phone?: string }
+    }
+
+    const claimantObj = claim.claimantId as unknown as PopulatedClaimant | Types.ObjectId
+    const claimantIdStr =
+      typeof claimantObj === 'object' && claimantObj !== null && '_id' in claimantObj && claimantObj._id
+        ? claimantObj._id.toString()
+        : claim.claimantId?.toString()
     const isAdmin = req.user?.role === 'admin' || req.user?.role === 'delegated_admin'
     if (claimantIdStr !== req.user?.userId && !isAdmin) {
       throw createApiError(403, 'Unauthorized to access this handover certificate')
     }
 
-    const item: any = claim.itemId
-    const claimant: any = claim.claimantId
+    const item = claim.itemId as unknown as PopulatedItem
+    const claimant = claim.claimantId as unknown as PopulatedClaimant
     const { buffer, filename } = await generateHandoverLetter({
       itemTrackingId: item?.trackingId || 'FH-ITEM',
       itemDescription: item?.itemAttributes?.description || 'Campus item',
@@ -168,14 +182,28 @@ claimsRouter.get('/:id/handover-pdf', authMiddleware, async (req: AuthRequest, r
       throw createApiError(404, 'Claim not found')
     }
 
-    const claimantIdStr = (claim.claimantId as any)?._id?.toString() || claim.claimantId?.toString()
+    interface PopulatedItem {
+      trackingId?: string
+      itemAttributes?: { description?: string; category?: string }
+      location?: { zoneId?: { zoneName?: string } }
+    }
+    interface PopulatedClaimant {
+      _id?: Types.ObjectId
+      profile?: { fullName?: string; email?: string; phone?: string }
+    }
+
+    const claimantObj = claim.claimantId as unknown as PopulatedClaimant | Types.ObjectId
+    const claimantIdStr =
+      typeof claimantObj === 'object' && claimantObj !== null && '_id' in claimantObj && claimantObj._id
+        ? claimantObj._id.toString()
+        : claim.claimantId?.toString()
     const isAdmin = req.user?.role === 'admin' || req.user?.role === 'delegated_admin'
     if (claimantIdStr !== req.user?.userId && !isAdmin) {
       throw createApiError(403, 'Unauthorized to access this handover certificate')
     }
 
-    const item: any = claim.itemId
-    const claimant: any = claim.claimantId
+    const item = claim.itemId as unknown as PopulatedItem
+    const claimant = claim.claimantId as unknown as PopulatedClaimant
     const { buffer, filename } = await generateHandoverLetter({
       itemTrackingId: item?.trackingId || 'FH-ITEM',
       itemDescription: item?.itemAttributes?.description || 'Campus item',

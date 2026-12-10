@@ -13,7 +13,6 @@ import crypto from 'node:crypto'
 import { Types } from 'mongoose'
 import {
   AiMatchModel,
-  CampusZoneModel,
   ClaimModel,
   ItemModel,
   NotificationModel,
@@ -105,9 +104,36 @@ export function getCachedVisualSignature(itemId: string): VisualSignature | null
   return visualSignatureCache.get(itemId) || null
 }
 
+interface PopulatedZone {
+  _id?: Types.ObjectId
+  zoneName?: string
+}
+
+interface OrchestratorItem {
+  _id: Types.ObjectId
+  trackingId: string
+  submissionType: 'lost' | 'found'
+  submittedBy?: unknown
+  images?: string[]
+  itemAttributes?: {
+    category?: string | null
+    color?: string | null
+    material?: string | null
+    description?: string | null
+  } | null
+  location?: {
+    coordinates?: number[] | null
+    zoneId?: unknown
+  } | null
+  timeMetadata?: {
+    lostOrFoundAt?: Date | null
+  } | null
+  createdAt?: Date | null
+}
+
 // ─── AGENT 1: VISION AGENT ─────────────────────────────────────────────
 
-export async function runVisionAgentForItem(item: any): Promise<{
+export async function runVisionAgentForItem(item: OrchestratorItem): Promise<{
   signature: VisualSignature | null
   step: AgentStepLog
 }> {
@@ -184,7 +210,7 @@ export async function runItemMatchingPipeline(itemId: string, trigger: AgentRunR
     .limit(50)
 
   const scoredMatches: Array<{
-    candidate: any
+    candidate: OrchestratorItem
     overallScore: number
     breakdown: { image: number; text: number; location: number; time: number }
     visualExplanation: string
@@ -276,7 +302,7 @@ export async function runItemMatchingPipeline(itemId: string, trigger: AgentRunR
     const best = topMatches[0]
     if (best.candidate.submittedBy) {
       await NotificationModel.create({
-        userId: best.candidate.submittedBy,
+        userId: best.candidate.submittedBy as Types.ObjectId,
         type: 'item_match_found',
         title: `FindHub AI Match (${Math.round(best.overallScore * 100)}%)`,
         message: `Our multi-agent mesh matched "${sourceItem.trackingId}" with your item "${best.candidate.trackingId}". Review and verify ownership to recover.`,
@@ -428,7 +454,7 @@ export async function verifyAndProcessClaim(params: {
     ...tokenize(item.itemAttributes?.color || ''),
     ...tokenize(item.itemAttributes?.material || ''),
     ...tokenize(item.itemAttributes?.description || ''),
-    ...tokenize((item.location?.zoneId as any)?.zoneName || ''),
+    ...tokenize((item.location?.zoneId as PopulatedZone | undefined)?.zoneName || ''),
     ...(itemSig?.dominantColors.flatMap((c) => tokenize(c.name)) || []),
   ])
 
@@ -543,7 +569,7 @@ export async function verifyAndProcessClaim(params: {
   // Step 3: RecoveryAgent issues Handover Pass & Notifications
   const tRec0 = Date.now()
   let handoverPass: HandoverPass | null = null
-  const zoneName = (item.location?.zoneId as any)?.zoneName || 'Central Campus Desk'
+  const zoneName = (item.location?.zoneId as PopulatedZone | undefined)?.zoneName || 'Central Campus Desk'
 
   if (claimStatus === 'approved') {
     const code = `FH-${crypto.randomBytes(2).toString('hex').toUpperCase()}${Math.floor(10 + Math.random() * 89)}`

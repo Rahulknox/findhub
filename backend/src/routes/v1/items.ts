@@ -56,7 +56,9 @@ itemsRouter.post('/', authMiddleware, validateRequest(submitItemSchema), async (
       console.warn('Non-blocking agent pipeline warning:', agentErr)
     }
 
-    const itemObj = typeof (item as any).toObject === 'function' ? (item as any).toObject() : item
+    const itemDoc = item as unknown as { toObject?: () => Record<string, unknown> }
+    const itemObj =
+      typeof itemDoc.toObject === 'function' ? itemDoc.toObject() : (item as unknown as Record<string, unknown>)
     res.status(201).json({
       ...itemObj,
       agentMatches: agentResult?.matches || [],

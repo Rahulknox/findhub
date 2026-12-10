@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { analyzeImageSignature, compareVisualSignatures } from '../../src/services/visionService.js'
 
+interface JimpLike {
+  new (opts: { width: number; height: number; color: number }): {
+    getBuffer: (mime: string) => Promise<Buffer>
+  }
+}
+
+async function getJimpClass(): Promise<JimpLike> {
+  const jimpMod = (await import('jimp')) as unknown as { Jimp?: JimpLike; default?: JimpLike }
+  return (jimpMod.Jimp || jimpMod.default)!
+}
+
 describe('VisionAgent Image Intelligence (visionService)', () => {
   it('extracts dominant colors and normalized 48-bin histogram from SVG data URI', async () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#1e3a8a"/><circle cx="100" cy="100" r="40" fill="#ffffff"/></svg>`
@@ -14,8 +25,7 @@ describe('VisionAgent Image Intelligence (visionService)', () => {
   })
 
   it('extracts real pixel-level dHash and color palette from PNG image buffer via Jimp', async () => {
-    const jimpMod = await import('jimp')
-    const JimpClass = (jimpMod as any).Jimp || (jimpMod as any).default
+    const JimpClass = await getJimpClass()
     const img = new JimpClass({ width: 32, height: 32, color: 0x1d4ed8ff })
     const pngBuffer: Buffer = await img.getBuffer('image/png')
     const dataUri = `data:image/png;base64,${pngBuffer.toString('base64')}`
@@ -29,8 +39,7 @@ describe('VisionAgent Image Intelligence (visionService)', () => {
   }, 30000)
 
   it('scores identical visual signatures higher than mismatched color signatures', async () => {
-    const jimpMod = await import('jimp')
-    const JimpClass = (jimpMod as any).Jimp || (jimpMod as any).default
+    const JimpClass = await getJimpClass()
 
     const blueImg = new JimpClass({ width: 32, height: 32, color: 0x1d4ed8ff })
     const redImg = new JimpClass({ width: 32, height: 32, color: 0xdc2626ff })

@@ -188,9 +188,14 @@ export async function analyzeImageSignature(imageSource: string): Promise<Visual
   }
 
   try {
-    const jimpModule = await import('jimp')
-    const JimpClass = (jimpModule as any).Jimp || (jimpModule as any).default
-    const image = await JimpClass.read(loaded.buffer)
+    const jimpModule = (await import('jimp')) as unknown as {
+      Jimp?: { read: (buf: Buffer) => Promise<Record<string, unknown>> }
+      default?: { read: (buf: Buffer) => Promise<Record<string, unknown>> }
+    }
+    const JimpClass = jimpModule.Jimp || jimpModule.default
+    if (!JimpClass) return buildFallbackSignature()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const image = (await JimpClass.read(loaded.buffer)) as any
 
     const width = image.width || image.bitmap?.width || 1
     const height = image.height || image.bitmap?.height || 1

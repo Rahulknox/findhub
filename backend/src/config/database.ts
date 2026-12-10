@@ -26,7 +26,7 @@ export async function connectToDatabase(): Promise<void> {
     try {
       await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 2500 })
       return
-    } catch (error) {
+    } catch {
       console.warn('⚠️ External MongoDB unreachable, falling back to in-memory MongoDB...')
     }
   }
