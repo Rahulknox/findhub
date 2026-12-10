@@ -26,7 +26,7 @@ vi.mock('../../src/config/cloudinary.js', () => ({
             }),
             destroy: vi.fn().mockResolvedValue({ result: 'ok' }),
         },
-        url: vi.fn((publicId, options) =>
+        url: vi.fn((publicId) =>
             `https://res.cloudinary.com/test/image/upload/${publicId}`
         ),
     },

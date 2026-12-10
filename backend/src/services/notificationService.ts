@@ -7,7 +7,7 @@
 
 import { NotificationModel, NotificationPreferencesModel, UserModel } from '../models/index.js'
 import { Types } from 'mongoose'
-import { sendNotificationEmail, sendSecurityAlertEmail } from './emailService.js'
+import { sendSecurityAlertEmail } from './emailService.js'
 import { sendClaimStatusSms, sendSecurityAlertSms } from './smsService.js'
 import { queueEmail, queueSms } from './schedulers.js'
 

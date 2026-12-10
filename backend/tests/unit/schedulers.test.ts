@@ -3,15 +3,15 @@
  * @description Unit tests for schedulers — cron expressions, cleanup tasks, and error handling.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 
 // Mock node-cron
 vi.mock('node-cron', () => ({
-    schedule: vi.fn((cronExpression, callback) => ({
+    schedule: vi.fn(() => ({
         start: vi.fn(),
         stop: vi.fn(),
     })),
-    validate: vi.fn((expression) => /^[\d\*\/\-\,\s]+$/.test(expression)),
+    validate: vi.fn((expression) => /^[\d*/,\-\s]+$/.test(expression)),
 }))
 
 describe('Schedulers - Cron Expressions', () => {

@@ -84,11 +84,6 @@ const SubmitClaim = () => {
         const pass = result.handoverPass;
         const fraud = result.fraudGuard;
         const claimId = result.claim?._id;
-        const apiBase = import.meta.env.VITE_API_URL
-            ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-            : import.meta.env.PROD
-              ? ''
-              : 'http://localhost:3000';
 
         return (
             <Layout>

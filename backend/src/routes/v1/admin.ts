@@ -116,8 +116,16 @@ adminRouter.get('/activity', async (req: AuthRequest, res, next) => {
       .populate('actorId', 'profile.fullName')
       .lean()
 
+    interface AuditLogEntry {
+      action: string
+      metadata?: { newStatus?: string; oldRole?: string; newRole?: string; version?: number }
+    }
+    interface PopulatedProfile {
+      _id?: unknown
+      profile?: { fullName?: string }
+    }
     // Helper to format audit log messages
-    const formatAuditMessage = (log: any): string => {
+    const formatAuditMessage = (log: AuditLogEntry): string => {
       const actionMessages: Record<string, string> = {
         'item_approved': `Item report approved: ${log.metadata?.newStatus || 'submitted'}`,
         'item_rejected': `Item report rejected`,
@@ -138,7 +146,7 @@ adminRouter.get('/activity', async (req: AuthRequest, res, next) => {
         actionType: 'new_item',
         status: item.status,
         message: `New ${item.submissionType} item reported: ${item.itemAttributes.category}`,
-        user: item.submittedBy ? { fullName: (item.submittedBy as any).profile?.fullName } : { fullName: 'Anonymous' },
+        user: item.submittedBy ? { fullName: (item.submittedBy as unknown as PopulatedProfile).profile?.fullName } : { fullName: 'Anonymous' },
         images: item.images || [],
         createdAt: item.createdAt
       })),
@@ -147,7 +155,7 @@ adminRouter.get('/activity', async (req: AuthRequest, res, next) => {
         actionType: 'new_claim',
         status: claim.status,
         message: `New claim submitted for item`,
-        user: claim.claimantId ? { fullName: (claim.claimantId as any).profile?.fullName } : { fullName: 'Unknown' },
+        user: claim.claimantId ? { fullName: (claim.claimantId as unknown as PopulatedProfile).profile?.fullName } : { fullName: 'Unknown' },
         images: claim.ownershipProofs?.filter((p: string) => p.startsWith('http')) || [],
         createdAt: claim.submittedAt
       })),
@@ -163,7 +171,7 @@ adminRouter.get('/activity', async (req: AuthRequest, res, next) => {
         actionType: log.action,
         targetEntity: log.targetEntity,
         message: formatAuditMessage(log),
-        user: log.actorId ? { fullName: (log.actorId as any).profile?.fullName } : { fullName: 'System' },
+        user: log.actorId ? { fullName: (log.actorId as unknown as PopulatedProfile).profile?.fullName } : { fullName: 'System' },
         metadata: log.metadata,
         createdAt: log.timestamp
       }))
@@ -563,8 +571,9 @@ adminRouter.put('/items/:id/review', async (req: AuthRequest, res, next) => {
 
     // Notify the item reporter about the decision
     if (updatedItem.submittedBy) {
-      const reporterUserId = typeof updatedItem.submittedBy === 'object' && (updatedItem.submittedBy as any)._id
-        ? (updatedItem.submittedBy as any)._id
+      const submittedByObj = updatedItem.submittedBy as unknown as { _id?: unknown }
+      const reporterUserId = typeof updatedItem.submittedBy === 'object' && submittedByObj._id
+        ? submittedByObj._id
         : updatedItem.submittedBy
 
       await NotificationModel.create({

@@ -28,11 +28,6 @@ const MyClaims = () => {
     }, []);
 
     const filtered = filter === 'all' ? claims : claims.filter((c) => c.status === filter);
-    const apiBase = import.meta.env.VITE_API_URL
-        ? import.meta.env.VITE_API_URL.replace(/\/$/, '')
-        : import.meta.env.PROD
-          ? ''
-          : 'http://localhost:3000';
 
     return (
         <Layout>

@@ -193,6 +193,7 @@ export async function searchItems(
   limit = 20,
   skip = 0,
   sortOptions?: SortOptions,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _userId?: string
 ): Promise<SearchResult> {
   const query: Record<string, unknown> = { status: { $in: ['submitted', 'matched'] } }

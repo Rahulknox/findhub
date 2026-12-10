@@ -306,7 +306,7 @@ describe('Item Service - Search Items', () => {
     it('should filter by submission type', async () => {
         const result = await searchItems({ submissionType: 'lost' })
         expect(result.total).toBe(1)
-        result.items.forEach((item: any) => {
+        result.items.forEach((item: { submissionType?: string }) => {
             expect(item.submissionType).toBe('lost')
         })
     })

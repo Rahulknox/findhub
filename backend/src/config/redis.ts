@@ -74,7 +74,7 @@ export function getRedisClient(): Redis | null {
                     useMemoryFallback = true
                 }
             })
-        } catch (error) {
+        } catch {
             console.warn('⚠️ Redis initialization failed, using in-memory fallback')
             useMemoryFallback = true
             return null

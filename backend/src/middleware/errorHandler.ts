@@ -46,6 +46,7 @@ export function createApiError(statusCode: number, message: string): ApiError {
  * @param res - The outgoing response
  * @param _next - The next middleware function (unused)
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function errorHandler(err: Error | ApiError, _req: Request, res: Response, _next: NextFunction): void {
   const statusCode = 'statusCode' in err ? err.statusCode : 500
   const message = err.message || 'Internal server error'

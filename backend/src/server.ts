@@ -41,7 +41,7 @@ async function start() {
     } else {
       console.log('📦 Using in-memory OTP storage (Redis not available)')
     }
-  } catch (error) {
+  } catch {
     console.log('📦 Using in-memory OTP storage (Redis connection failed)')
   }
 
